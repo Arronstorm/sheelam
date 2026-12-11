@@ -1,0 +1,16 @@
+name: Feature idea
+description: Suggest something that would make Sheelam better
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the habit or situation, and what's hard about it today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could Sheelam help? Rough ideas are welcome.

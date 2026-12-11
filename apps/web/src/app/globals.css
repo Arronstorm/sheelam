@@ -1,0 +1,66 @@
+@import "tailwindcss";
+@source "../../../../packages/ui/src";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Malayalam", sans-serif;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+body { @apply bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100; }
+
+@utility card { @apply rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition active:scale-95 disabled:opacity-50 disabled:pointer-events-none; }
+@utility btn-primary { @apply btn bg-orange-500 text-white hover:bg-orange-600; }
+@utility btn-ghost { @apply btn text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800; }
+@utility btn-danger { @apply btn bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400; }
+@utility input { @apply w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/30 dark:border-neutral-700 dark:bg-neutral-900; }
+@utility label { @apply mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300; }
+
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes rise { 0% { transform: translateY(0) rotate(0); opacity: 1 } 100% { transform: translateY(-60vh) rotate(540deg); opacity: 0 } }
+.animate-pop { animation: pop .45s ease-out both; }
+.animate-rise { animation: rise 1.8s ease-out forwards; }
+
+/* ---------- Landing page ---------- */
+
+/* Entrance: fade up, with an optional delay set inline (style={{ animationDelay }}). */
+@keyframes fade-up { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+.animate-fade-up { animation: fade-up .8s cubic-bezier(.2, .7, .2, 1) both; }
+
+/* The logo's flame flickers gently. */
+@keyframes flicker {
+  0%, 100% { transform: scale(1) rotate(0) }
+  25% { transform: scale(1.03, .98) rotate(-1.5deg) }
+  50% { transform: scale(.98, 1.04) rotate(1deg) }
+  75% { transform: scale(1.02, .99) rotate(-.5deg) }
+}
+.flame-flicker { transform-origin: 32px 55px; animation: flicker 2.4s ease-in-out infinite; }
+
+/* Soft glow behind the hero. */
+@keyframes glow { 0%, 100% { opacity: .55; transform: scale(1) } 50% { opacity: .85; transform: scale(1.08) } }
+.animate-glow { animation: glow 6s ease-in-out infinite; }
+
+/*
+ * Feature strip: the list is rendered twice and slides left by exactly one copy,
+ * so it loops without a jump. Hover or keyboard focus pauses it.
+ */
+@keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.marquee-track { display: flex; width: max-content; animation: marquee var(--marquee-duration, 60s) linear infinite; }
+.marquee-reverse .marquee-track { animation-direction: reverse; }
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .flame-flicker, .animate-glow { animation: none; }
+  /* No auto-scroll: swipe or scroll sideways instead. */
+  .marquee { overflow-x: auto; mask-image: none; scroll-snap-type: x mandatory; }
+  .marquee-track { animation: none; }
+  .marquee-track > [aria-hidden="true"] { display: none; }
+  .marquee-track > * > * { scroll-snap-align: start; }
+}
