@@ -140,17 +140,6 @@ The bot is off until you add a token to `.env`, and the rest of Sheelam works wi
 | `TELEGRAM_WEBHOOK_SECRET` | Production: the API registers `<site>/api/telegram/webhook` with this secret. Leave empty to use long polling |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional: send password-reset emails through [Resend](https://resend.com). Without them, reset links go to the user's linked Telegram chat (if the bot is set up). With neither, "Forgot password" is hidden |
 
-### Self-hosting with Docker
-
-Every push to `main` that passes CI publishes two arm64 images (for a Raspberry Pi or another ARM server): `ghcr.io/arronstorm/sheelam-api` and `ghcr.io/arronstorm/sheelam-web`. On the server, put [`docker-compose.yml`](docker-compose.yml) and a production `.env` in a folder, then:
-
-```bash
-mkdir data                      # the database; create it yourself so it isn't owned by root
-docker compose pull && docker compose up -d
-```
-
-The website listens on `127.0.0.1:3000`; put a reverse proxy or tunnel in front of it. To build the images yourself instead (any architecture), run `docker compose build`. To update, run `docker compose pull && docker compose up -d` again, from a timer if you like. The reset-link command becomes `docker compose stop api && docker compose run --rm api node --import tsx scripts/reset-link.ts <email> && docker compose start api`.
-
 ## 🧪 Testing
 
 - `packages/core` has unit tests for every streak rule: daily, specific days, X times a week, quantity goals, quit habits, slips, month and year boundaries, and milestones.
