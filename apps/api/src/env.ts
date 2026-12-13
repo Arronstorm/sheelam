@@ -5,6 +5,13 @@ import { fileURLToPath } from "node:url";
 const rootEnv = fileURLToPath(new URL("../../../.env", import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+function positiveInt(value: string | undefined): number | undefined {
+  if (!value?.trim()) return undefined;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`Expected a whole number of 1 or more, got "${value}"`);
+  return n;
+}
+
 const isProd = process.env.NODE_ENV === "production";
 const secret = process.env.BETTER_AUTH_SECRET;
 if (isProd && (!secret || secret.length < 32)) {
@@ -21,6 +28,8 @@ export const env = {
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   /** Header with the visitor's real IP from a trusted proxy, e.g. cf-connecting-ip. */
   clientIpHeader: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined,
+  /** Sign-in and sign-up tries per visitor per minute. Empty means the default (30). */
+  signInPerMinute: positiveInt(process.env.SIGN_IN_LIMIT_PER_MINUTE),
   vapid: {
     publicKey: process.env.VAPID_PUBLIC_KEY || undefined,
     privateKey: process.env.VAPID_PRIVATE_KEY || undefined,

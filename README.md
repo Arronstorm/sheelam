@@ -132,6 +132,7 @@ The bot is off until you add a token to `.env`, and the rest of Sheelam works wi
 | `BETTER_AUTH_SECRET` | Random secret, 32+ characters (required in production) |
 | `BETTER_AUTH_URL` / `WEB_ORIGIN` | Public URL of the website |
 | `CLIENT_IP_HEADER` | Production behind a proxy: the header holding the visitor's real IP (behind Cloudflare, `cf-connecting-ip`), so sign-in rate limits count per visitor instead of for everyone at once. Only set it if a proxy you trust always sets that header |
+| `SIGN_IN_LIMIT_PER_MINUTE` | Sign-in and sign-up tries allowed per visitor per minute (default 30). Keep it generous: people on the same mobile network or Wi-Fi can share one IP |
 | `API_URL` | Where the web app finds the API (default `http://localhost:4000`) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Keys for push reminders (required in production): `npx web-push generate-vapid-keys`. In development they're generated for you |
 | `VAPID_SUBJECT` | Contact for the push service, a `mailto:` or `https:` URL |

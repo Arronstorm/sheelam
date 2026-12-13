@@ -17,7 +17,17 @@ export interface AuthConfig {
    * every visitor shares one bucket, so a few sign-ups at once can lock everyone out.
    */
   clientIpHeader?: string;
+  /**
+   * Sign-in and sign-up tries allowed per visitor (IP) per minute. People on the same
+   * mobile network, college or office Wi-Fi can share one IP, so keep this generous.
+   */
+  signInPerMinute?: number;
+  /** Rate limits are on in production by default. Tests turn them on to check them. */
+  rateLimitEnabled?: boolean;
 }
+
+/** Default sign-in and sign-up tries per visitor per minute. */
+export const SIGN_IN_PER_MINUTE = 30;
 
 /** Reset links work for an hour. */
 const RESET_LINK_SECONDS = 60 * 60;
@@ -40,6 +50,14 @@ export function createAuth(db: DB, cfg: AuthConfig) {
     },
     // Deleting an account needs the password. Every table cascades from the user row.
     user: { deleteUser: { enabled: true } },
+    rateLimit: {
+      ...(cfg.rateLimitEnabled !== undefined ? { enabled: cfg.rateLimitEnabled } : {}),
+      // Password reset requests keep the library's strict default (3 a minute): each one sends a message.
+      customRules: {
+        "/sign-in/*": { window: 60, max: cfg.signInPerMinute ?? SIGN_IN_PER_MINUTE },
+        "/sign-up/*": { window: 60, max: cfg.signInPerMinute ?? SIGN_IN_PER_MINUTE },
+      },
+    },
     ...(cfg.clientIpHeader ? { advanced: { ipAddress: { ipAddressHeaders: [cfg.clientIpHeader] } } } : {}),
   });
 }

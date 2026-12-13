@@ -18,6 +18,7 @@ const auth = createAuth(db, {
   baseURL: env.authUrl,
   trustedOrigins: [env.webOrigin],
   clientIpHeader: env.clientIpHeader,
+  signInPerMinute: env.signInPerMinute,
   sendResetLink: passwordReset ? createResetSender(db, { mailer, telegram }) : undefined,
 });
 if (env.isProd && !(env.vapid.publicKey && env.vapid.privateKey)) {
