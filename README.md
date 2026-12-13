@@ -49,8 +49,6 @@ Most habit trackers only track things you want to **do**. Sheelam treats both ki
 - **🌙 Dark mode** and **📱 an installable app** (add it to your home screen).
 - **🆓 Free for everyone.** Every feature, no limits, no ads, and your data is never sold.
 
-**🗓️ New features every week.** Watch the [releases](https://github.com/Arronstorm/sheelam/releases) to see what's next.
-
 ## 📸 Screenshots
 
 <table>

@@ -78,7 +78,7 @@ export default function Landing() {
         <section aria-label="Features" className="animate-fade-up space-y-2 pb-24" style={{ animationDelay: "420ms" }}>
           <FeatureRow features={ROWS[0]!} seconds={55} />
           <FeatureRow features={ROWS[1]!} seconds={48} reverse />
-          <p className="pt-4 text-center text-sm text-neutral-400">Free for everyone. No ads, no limits, and your data is never sold. New features every week.</p>
+          <p className="pt-4 text-center text-sm text-neutral-400">Free for everyone. No ads, no limits, and your data is never sold.</p>
         </section>
       </main>
     </div>
