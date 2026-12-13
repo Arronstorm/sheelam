@@ -19,6 +19,8 @@ export const env = {
   authSecret: secret || "dev-only-secret-do-not-use-in-production-0123456789",
   authUrl: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
+  /** Header with the visitor's real IP from a trusted proxy, e.g. cf-connecting-ip. */
+  clientIpHeader: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined,
   vapid: {
     publicKey: process.env.VAPID_PUBLIC_KEY || undefined,
     privateKey: process.env.VAPID_PRIVATE_KEY || undefined,

@@ -131,6 +131,7 @@ The bot is off until you add a token to `.env`, and the rest of Sheelam works wi
 | `DATABASE_URL` | PostgreSQL connection string. Leave empty to use embedded PGlite locally |
 | `BETTER_AUTH_SECRET` | Random secret, 32+ characters (required in production) |
 | `BETTER_AUTH_URL` / `WEB_ORIGIN` | Public URL of the website |
+| `CLIENT_IP_HEADER` | Production behind a proxy: the header holding the visitor's real IP (behind Cloudflare, `cf-connecting-ip`), so sign-in rate limits count per visitor instead of for everyone at once. Only set it if a proxy you trust always sets that header |
 | `API_URL` | Where the web app finds the API (default `http://localhost:4000`) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Keys for push reminders (required in production): `npx web-push generate-vapid-keys`. In development they're generated for you |
 | `VAPID_SUBJECT` | Contact for the push service, a `mailto:` or `https:` URL |

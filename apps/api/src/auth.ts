@@ -11,6 +11,12 @@ export interface AuthConfig {
    * Leave out and "Forgot password" is turned off.
    */
   sendResetLink?: (to: { id: string; email: string; name: string }, url: string) => Promise<void>;
+  /**
+   * Header that carries the visitor's real IP, set by a proxy you trust (for example
+   * "cf-connecting-ip" behind Cloudflare). Rate limits are counted per IP. Without it,
+   * every visitor shares one bucket, so a few sign-ups at once can lock everyone out.
+   */
+  clientIpHeader?: string;
 }
 
 /** Reset links work for an hour. */
@@ -34,6 +40,7 @@ export function createAuth(db: DB, cfg: AuthConfig) {
     },
     // Deleting an account needs the password. Every table cascades from the user row.
     user: { deleteUser: { enabled: true } },
+    ...(cfg.clientIpHeader ? { advanced: { ipAddress: { ipAddressHeaders: [cfg.clientIpHeader] } } } : {}),
   });
 }
 
