@@ -5,6 +5,7 @@ import { useMilestoneWatcher } from "@/components/celebration";
 import { HabitCard } from "@/components/habit-card";
 import { GettingStarted } from "@/components/getting-started";
 import { NamePrompt } from "@/components/name-prompt";
+import { WhatsNew } from "@/components/whats-new";
 import { summaryOf, useHabits, type ApiHabit } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import { cachedUser } from "@/lib/offline";
@@ -60,6 +61,7 @@ export default function TodayPage() {
         )}
       </div>
 
+      <WhatsNew />
       <NamePrompt />
       <GettingStarted habits={habits} />
 

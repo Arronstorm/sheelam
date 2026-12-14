@@ -13,6 +13,8 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** True once the person has picked their own name (at sign-up, on Today or in Settings). */
+  nameChosen: boolean("name_chosen").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -138,6 +140,31 @@ export const telegramChatClaims = pgTable("telegram_chat_claims", {
   username: text("username"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+/* ---------- Admin ---------- */
+
+/** Account status for the admin portal: when someone was last active, and whether they're blocked. */
+export const userStatus = pgTable("user_status", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Blocked accounts can't sign in. Their data stays until someone deletes it. */
+  blockedAt: timestamp("blocked_at", { withTimezone: true }),
+});
+
+/** "Forgot password" requests, so an admin can help when a link couldn't be sent. */
+export const passwordResetRequests = pgTable(
+  "password_reset_requests",
+  {
+    id: id(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    /** Where the link went: "email", "telegram", "email+telegram", or null when it couldn't be sent */
+    sentVia: text("sent_via"),
+    createdAt: createdAt(),
+    /** When an admin sent a link or dismissed the request */
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+  },
+  (t) => [index("password_reset_requests_user_idx").on(t.userId)],
+);
 
 export type Habit = typeof habits.$inferSelect;
 export type Entry = typeof entries.$inferSelect;

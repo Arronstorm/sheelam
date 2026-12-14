@@ -1,6 +1,6 @@
 /**
  * For whoever runs this server: make a one-time password reset link for someone
- * who is locked out (no email set up, Telegram not connected).
+ * who is locked out. (Admins can also do this in the admin portal, at /admin.)
  *
  *   pnpm --filter @sheelam/api reset-link person@example.com
  *
@@ -8,10 +8,10 @@
  * start it again afterwards. The link works once, for an hour. The person picks
  * their new password on the website; nobody else sees it.
  */
-import { randomBytes } from "node:crypto";
 import { createDb, eq, user } from "@sheelam/db";
 import { createAuth } from "../src/auth";
 import { env } from "../src/env";
+import { createResetLink } from "../src/reset";
 
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email) {
@@ -26,8 +26,6 @@ if (!u) {
   process.exit(1);
 }
 const auth = createAuth(db, { secret: env.authSecret, baseURL: env.authUrl, trustedOrigins: [env.webOrigin] });
-const ctx = await auth.$context;
-const token = randomBytes(18).toString("base64url"); // 24 characters, like Better Auth's own
-await ctx.internalAdapter.createVerificationValue({ value: u.id, identifier: `reset-password:${token}`, expiresAt: new Date(Date.now() + 3600_000) });
-console.log(`Reset link for ${u.email} (works once, for 1 hour):\n${env.webOrigin}/reset-password?token=${token}`);
+const { url } = await createResetLink(auth, u.id, env.webOrigin);
+console.log(`Reset link for ${u.email} (works once, for 1 hour):\n${url}`);
 process.exit(0);

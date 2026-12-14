@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 const rootEnv = fileURLToPath(new URL("../../../.env", import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
-function positiveInt(value: string | undefined): number | undefined {
+/** A whole-number setting. Empty means "use the default". */
+function wholeNumber(name: string, min = 1): number | undefined {
+  const value = process.env[name];
   if (!value?.trim()) return undefined;
   const n = Number(value);
-  if (!Number.isInteger(n) || n < 1) throw new Error(`Expected a whole number of 1 or more, got "${value}"`);
+  if (!Number.isInteger(n) || n < min) throw new Error(`${name} must be a whole number of ${min} or more, got "${value}"`);
   return n;
 }
 
@@ -28,8 +30,16 @@ export const env = {
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   /** Header with the visitor's real IP from a trusted proxy, e.g. cf-connecting-ip. */
   clientIpHeader: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined,
-  /** Sign-in and sign-up tries per visitor per minute. Empty means the default (30). */
-  signInPerMinute: positiveInt(process.env.SIGN_IN_LIMIT_PER_MINUTE),
+  /** Accounts that can open the admin portal, comma-separated emails. */
+  adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
+  /** Sign-in protection. Empty settings use the defaults in limits.ts. */
+  limits: {
+    signInPerMinute: wholeNumber("SIGN_IN_LIMIT_PER_MINUTE"),
+    resetRequestsPer10Min: wholeNumber("RESET_REQUESTS_PER_10_MIN"),
+    resetsPerAccountPerHour: wholeNumber("RESET_LINKS_PER_ACCOUNT_PER_HOUR"),
+    lockAfterFailures: wholeNumber("LOCK_AFTER_WRONG_PASSWORDS", 0),
+    lockMinutes: wholeNumber("LOCK_MINUTES"),
+  },
   vapid: {
     publicKey: process.env.VAPID_PUBLIC_KEY || undefined,
     privateKey: process.env.VAPID_PRIVATE_KEY || undefined,

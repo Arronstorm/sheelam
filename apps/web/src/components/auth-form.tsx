@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { suggestEmail } from "@sheelam/core";
 import { useServerConfig } from "@/lib/api";
-import { signIn, signUp } from "@/lib/auth-client";
+import { signIn, signUp, useSession } from "@/lib/auth-client";
 import { clearOfflineData } from "@/lib/offline";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -12,6 +12,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const next = params.get("next")?.startsWith("/") && !params.get("next")!.startsWith("//") ? params.get("next")! : "/today";
   const { data: config } = useServerConfig();
   const keep = next !== "/today" ? `?next=${encodeURIComponent(next)}` : "";
+  const router = useRouter();
+  const { data: session } = useSession();
+  // Already signed in: no need to sign in again.
+  useEffect(() => {
+    if (session) router.replace(next);
+  }, [session, next, router]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

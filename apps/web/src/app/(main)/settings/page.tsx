@@ -9,6 +9,8 @@ import { ThemeToggle } from "@/components/theme";
 import { useHabits, useServerConfig } from "@/lib/api";
 import { request } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
+import { VersionButton } from "@/components/whats-new";
+import { LATEST_RELEASE, RELEASE_NOTES_URL } from "@/lib/whats-new";
 import { connectTelegram, useTelegram, useWaitForLink } from "@/lib/telegram";
 import { disablePush, enablePush, getPushState, sendTestPush, type PushState } from "@/lib/push";
 
@@ -112,7 +114,7 @@ export default function SettingsPage() {
             <p className="text-sm text-neutral-500">Signed in as {session.user.email}</p>
           </div>
           <EditName />
-          {config?.passwordReset === "telegram" && tg && tg.enabled && !tg.linked && (
+          {config?.passwordReset?.telegram && !config.passwordReset.email && !config.passwordReset.admin && tg && tg.enabled && !tg.linked && (
             <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
               🔑 If you forget your password, the reset link can only be sent to Telegram. <b>Connect Telegram</b> above so you can't get locked out.
             </p>
@@ -123,6 +125,11 @@ export default function SettingsPage() {
 
       <ExportData />
       {session && <DeleteAccount />}
+      <p className="text-center text-xs text-neutral-400">
+        <VersionButton className="hover:text-neutral-600 dark:hover:text-neutral-300">Sheelam {LATEST_RELEASE.version} · What's new</VersionButton>
+        {" · "}
+        <a className="hover:text-neutral-600 dark:hover:text-neutral-300" href={RELEASE_NOTES_URL} target="_blank" rel="noreferrer">All versions ↗</a>
+      </p>
     </div>
   );
 }

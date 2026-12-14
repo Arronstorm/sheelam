@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { z } from "zod";
 
-export type Vars = { Variables: { userId: string } };
+export type Vars = { Variables: { userId: string; userEmail: string } };
 
 export const bad = (c: Context, err: z.ZodError) => c.json({ error: err.issues[0]?.message ?? "Invalid input", issues: err.issues }, 400);
 

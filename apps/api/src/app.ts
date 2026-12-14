@@ -5,10 +5,12 @@ import { Hono, type Context } from "hono";
 import { logger } from "hono/logger";
 import { z } from "zod";
 import { accountRoutes } from "./account";
+import { adminRoutes } from "./admin";
 import type { Auth } from "./auth";
 import type { PushSender } from "./push";
-import type { ResetChannel } from "./reset";
+import type { ResetOptions } from "./reset";
 import type { Vars } from "./shared";
+import { touchLastSeen } from "./status";
 import { telegramRoutes, telegramWebhook, type TelegramBot } from "./telegram";
 
 export interface AppOptions {
@@ -21,12 +23,15 @@ export interface AppOptions {
   telegramWebhookSecret?: string;
   /** Public URL of the website, used in links inside notifications */
   webOrigin?: string;
-  /** How "Forgot password" delivers reset links, or null when it's off */
-  passwordReset?: ResetChannel | null;
+  /** How "Forgot password" helps people, or null when it's off */
+  passwordReset?: ResetOptions | null;
+  /** Emails of the accounts that can open the admin portal (lowercase) */
+  adminEmails?: string[];
 }
 
 export function createApp(db: DB, auth: Auth, opts: AppOptions = {}) {
   const app = new Hono<Vars>();
+  const adminEmails = new Set((opts.adminEmails ?? []).map((e) => e.toLowerCase()));
   if (opts.log) app.use(logger());
 
   app.get("/api/health", (c) => c.json({ ok: true }));
@@ -43,6 +48,8 @@ export function createApp(db: DB, auth: Auth, opts: AppOptions = {}) {
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!s) return c.json({ error: "Not signed in" }, 401);
     c.set("userId", s.user.id);
+    c.set("userEmail", s.user.email.toLowerCase());
+    touchLastSeen(db, s.user.id).catch(() => {});
     await next();
   });
 
@@ -183,7 +190,11 @@ export function createApp(db: DB, auth: Auth, opts: AppOptions = {}) {
     return c.json({ sent });
   });
 
+  /** About the signed-in person: whether they can open the admin portal. */
+  api.get("/me", (c) => c.json({ admin: adminEmails.has(c.get("userEmail")) }));
+
   api.route("/", accountRoutes(db));
+  api.route("/", adminRoutes(db, auth, { adminEmails, webOrigin: opts.webOrigin ?? "", emailReset: !!opts.passwordReset?.email }));
 
   api.route("/", telegramRoutes(db, opts.telegram, opts.telegram ? opts.telegramUsername : undefined, opts.webOrigin ?? ""));
 

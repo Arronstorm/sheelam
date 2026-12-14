@@ -10,8 +10,12 @@ async function saveName(name: string) {
   if (s.data) rememberUser(s.data.user);
 }
 
-/** Accounts made before names were asked for are called by their email ("riya.k" for riya.k@example.com). */
-export const nameIsFromEmail = (u: { name: string; email: string }) => u.name.trim().toLowerCase() === u.email.split("@")[0]!.toLowerCase();
+/**
+ * Accounts made before names were asked for are called by their email ("riya.k" for riya.k@example.com).
+ * Once someone saves a name it counts as chosen, even if it matches their email.
+ */
+export const needsName = (u: { name: string; email: string; nameChosen?: boolean | null }) =>
+  !u.nameChosen && u.name.trim().toLowerCase() === u.email.split("@")[0]!.toLowerCase();
 
 function NameForm({ initial, onSaved, cta }: { initial: string; onSaved?: () => void; cta: string }) {
   const [name, setName] = useState(initial);
@@ -48,7 +52,7 @@ function NameForm({ initial, onSaved, cta }: { initial: string; onSaved?: () => 
 export function NamePrompt() {
   const { data: session } = useSession();
   const [hidden, setHidden] = useState(false);
-  if (!session || hidden || !nameIsFromEmail(session.user)) return null;
+  if (!session || hidden || !needsName(session.user)) return null;
   return (
     <div className="card space-y-3">
       <div>
@@ -68,7 +72,7 @@ export function EditName() {
   return (
     <div>
       <div className="label">Name</div>
-      <NameForm initial={nameIsFromEmail(session.user) ? "" : session.user.name} cta="Save" onSaved={() => setSaved(true)} />
+      <NameForm initial={needsName(session.user) ? "" : session.user.name} cta="Save" onSaved={() => setSaved(true)} />
       {saved && <p className="mt-1 text-sm text-neutral-500">Saved.</p>}
     </div>
   );

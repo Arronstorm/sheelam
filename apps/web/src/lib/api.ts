@@ -128,7 +128,8 @@ export function summaryOf(habit: ApiHabit, todayDate: ISODate = today()): Streak
 
 /* ---------- Server config ---------- */
 
-export interface ServerConfig { passwordReset: "email" | "telegram" | "both" | null }
+/** How "Forgot password" helps: links by email or Telegram, and/or requests an admin answers. Null when it's off. */
+export interface ServerConfig { passwordReset: { email: boolean; telegram: boolean; admin: boolean } | null }
 
 /** What this server offers: password reset. Works signed out. */
 export function useServerConfig() {

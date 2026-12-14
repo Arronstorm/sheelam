@@ -6,7 +6,7 @@ import * as schema from "./schema";
 
 export * from "./schema";
 export { schema };
-export { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, max, ne, or, sql } from "drizzle-orm";
+export { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, max, ne, or, sql } from "drizzle-orm";
 
 /**
  * Both drivers expose the same query-builder API, so the app is typed against

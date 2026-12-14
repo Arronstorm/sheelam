@@ -41,6 +41,6 @@ describe("Everything is free", () => {
     const [first] = await json(await u("/api/habits"));
     expect((await u(`/api/habits/${first.id}`, { method: "PATCH", body: JSON.stringify({ archived: true }) })).status).toBe(200);
     expect((await u(`/api/habits/${first.id}`, { method: "PATCH", body: JSON.stringify({ archived: false }) })).status).toBe(200);
-    expect((await u("/api/me")).status).toBe(404); // no plan endpoint any more
+    expect(await json(await u("/api/me"))).toEqual({ admin: false }); // no plan, no limits
   });
 });

@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { createAuth } from "./auth";
 import type { Mailer } from "./mailer";
 import type { PushPayload, PushSender } from "./push";
-import { createResetSender, resetChannel } from "./reset";
+import { createResetSender, resetOptions } from "./reset";
 import type { TelegramSender } from "./notify";
 
 // Several tests start their own in-memory database, which is slow under a parallel build.
@@ -31,7 +31,7 @@ async function server(opts: { reset?: boolean } = {}) {
     trustedOrigins: [ORIGIN],
     sendResetLink: opts.reset ? createResetSender(db, { mailer, telegram }) : undefined,
   });
-  const app = createApp(db, auth, { push, passwordReset: opts.reset ? resetChannel(mailer, telegram) : null });
+  const app = createApp(db, auth, { push, passwordReset: opts.reset ? resetOptions(mailer, telegram) : null });
   const raw = (path: string, init: RequestInit = {}) =>
     app.request(path, { ...init, headers: { "content-type": "application/json", origin: ORIGIN, ...init.headers } });
   const signUp = async (email: string, headers: Record<string, string> = {}) => {
@@ -51,7 +51,7 @@ describe("server config", () => {
     const s = await server();
     expect(await json(await s.raw("/api/config"))).toEqual({ passwordReset: null });
     const r = await server({ reset: true });
-    expect(await json(await r.raw("/api/config"))).toEqual({ passwordReset: "both" });
+    expect(await json(await r.raw("/api/config"))).toEqual({ passwordReset: { email: true, telegram: true, admin: false } });
   });
 });
 
