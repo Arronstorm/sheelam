@@ -33,7 +33,8 @@ async function statuses(app: ReturnType<typeof createApp>, ip: string, n: number
   return out;
 }
 
-describe("Sign-in rate limits", () => {
+// Many password checks: slow on shared CI machines.
+describe("Sign-in rate limits", { timeout: 60_000 }, () => {
   it("allows the default number of tries per visitor per minute, then blocks", async () => {
     const got = await statuses(appWith(), "198.51.100.1", SIGN_IN_PER_MINUTE + 1);
     expect(got.slice(0, SIGN_IN_PER_MINUTE).every((s) => s === 401)).toBe(true);
@@ -84,7 +85,8 @@ async function fullApp(limits: Partial<AuthLimits> = {}) {
   return { app, sent, post, signUp, signIn, forgot };
 }
 
-describe("Other limits", () => {
+// Many password checks: slow on shared CI machines.
+describe("Other limits", { timeout: 60_000 }, () => {
   it("never limits checking who's signed in", async () => {
     const s = await fullApp();
     const cookie = await s.signUp("sam@example.com", "203.0.113.1");
