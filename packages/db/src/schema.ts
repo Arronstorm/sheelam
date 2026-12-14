@@ -133,14 +133,6 @@ export const telegramLinkCodes = pgTable("telegram_link_codes", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
-/** Connect links the bot sends to chats that aren't linked yet: /telegram/connect?code=... */
-export const telegramChatClaims = pgTable("telegram_chat_claims", {
-  code: text("code").primaryKey(),
-  chatId: text("chat_id").notNull(),
-  username: text("username"),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-});
-
 /* ---------- Admin ---------- */
 
 /** Account status for the admin portal: when someone was last active, and whether they're blocked. */

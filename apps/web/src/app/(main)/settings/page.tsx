@@ -10,7 +10,7 @@ import { useHabits, useServerConfig } from "@/lib/api";
 import { request } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import { VersionButton } from "@/components/whats-new";
-import { LATEST_RELEASE, RELEASE_NOTES_URL } from "@/lib/whats-new";
+import { APP_VERSION, RELEASE_NOTES_URL } from "@/lib/whats-new";
 import { connectTelegram, useTelegram, useWaitForLink } from "@/lib/telegram";
 import { disablePush, enablePush, getPushState, sendTestPush, type PushState } from "@/lib/push";
 
@@ -126,7 +126,7 @@ export default function SettingsPage() {
       <ExportData />
       {session && <DeleteAccount />}
       <p className="text-center text-xs text-neutral-400">
-        <VersionButton className="hover:text-neutral-600 dark:hover:text-neutral-300">Sheelam {LATEST_RELEASE.version} · What's new</VersionButton>
+        <VersionButton className="hover:text-neutral-600 dark:hover:text-neutral-300">Sheelam {APP_VERSION} · What's new</VersionButton>
         {" · "}
         <a className="hover:text-neutral-600 dark:hover:text-neutral-300" href={RELEASE_NOTES_URL} target="_blank" rel="noreferrer">All versions ↗</a>
       </p>
@@ -139,7 +139,7 @@ function TelegramSection() {
   const [waiting, setWaiting] = useWaitForLink(tg, mutate);
   if (!tg) return <section className="card h-24 animate-pulse" />;
   return (
-    <section className="card flex flex-wrap items-center justify-between gap-3">
+    <section id="telegram" className="card flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
       <div className="flex items-start gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-xl">✈️</div>
         <div>

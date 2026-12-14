@@ -2,6 +2,18 @@
 
 All notable changes to Sheelam are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] · 2026-12-15
+
+Safer Telegram connections. 🔒
+
+### Security
+- **Connecting Telegram now always starts in Sheelam** (Settings → Telegram → Connect). The bot no longer sends "connect your account" links: someone could send such a link to another person, and if they opened it, the sender's Telegram would be connected to their account. Old links now point to Settings.
+- **Changes must come from Sheelam's own pages.** Requests that other websites make in the background are refused, even from sites on a neighbouring address.
+- Expired Telegram connect codes are cleared out, and only your newest code works.
+
+### Fixed
+- **Telegram reminders are more reliable:** if one message fails to send (a network hiccup), everyone else's reminders still go out.
+
 ## [1.1.0] · 2026-12-15
 
 Password help, safer sign-in, and an admin portal. 🔑

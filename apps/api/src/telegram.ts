@@ -1,5 +1,5 @@
 import { summarize, type EntryLike, type ISODate } from "@sheelam/core";
-import { and, asc, entries, eq, habits, isNull, lt, sql, telegramChatClaims, telegramLinkCodes, telegramLinks, type DB } from "@sheelam/db";
+import { and, asc, entries, eq, habits, isNull, lt, sql, telegramLinkCodes, telegramLinks, type DB } from "@sheelam/db";
 import { timezoneSchema } from "@sheelam/validators";
 import { Hono } from "hono";
 import { escapeHtml, type TelegramSender } from "./notify";
@@ -33,10 +33,17 @@ export function createTelegramBot(token: string): TelegramBot {
     return (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; result?: T; error_code?: number; description?: string };
   }
   const sent = (r: { ok: boolean; error_code?: number }) => ({ ok: r.ok, blocked: r.error_code === 403 });
+  // A network hiccup (timeout, reset, DNS) counts as "not sent" instead of throwing, so one
+  // failed message can't stop the others. (getUpdates still throws, so polling backs off.)
+  const tryCall = (method: string, body: Record<string, unknown>) =>
+    call(method, body).catch((err: Error) => {
+      console.error(`Telegram ${method} failed: ${err.message}`);
+      return { ok: false } as { ok: boolean; error_code?: number };
+    });
   return {
-    sendMessage: async (chatId, text, extra = {}) => sent(await call("sendMessage", { chat_id: chatId, text, ...extra })),
-    editMessageText: async (chatId, messageId, text, extra = {}) => sent(await call("editMessageText", { chat_id: chatId, message_id: messageId, text, ...extra })),
-    answerCallbackQuery: async (id, text) => void (await call("answerCallbackQuery", { callback_query_id: id, ...(text ? { text } : {}) })),
+    sendMessage: async (chatId, text, extra = {}) => sent(await tryCall("sendMessage", { chat_id: chatId, text, ...extra })),
+    editMessageText: async (chatId, messageId, text, extra = {}) => sent(await tryCall("editMessageText", { chat_id: chatId, message_id: messageId, text, ...extra })),
+    answerCallbackQuery: async (id, text) => void (await tryCall("answerCallbackQuery", { callback_query_id: id, ...(text ? { text } : {}) })),
     getUpdates: async (offset, timeoutSec) => (await call<TelegramUpdate[]>("getUpdates", { offset, timeout: timeoutSec, allowed_updates: ["message", "callback_query"] }, AbortSignal.timeout((timeoutSec + 10) * 1000))).result ?? [],
     setWebhook: async (url, secretToken) => {
       const r = await call("setWebhook", { url, secret_token: secretToken, allowed_updates: ["message", "callback_query"] });
@@ -117,32 +124,20 @@ const HELP = [
   "/unlink: disconnect this chat",
 ].join("\n");
 
-/* ---------- Connecting from the bot's side ---------- */
+/* ---------- Connecting ---------- */
 
 /**
- * Someone who opens the bot without connecting first gets a one-time link to the
- * website. Opening it while signed in to Sheelam connects that chat to the account.
+ * A chat that isn't connected yet is pointed to Sheelam's Settings. Connecting always
+ * starts there, signed in, and comes back with a one-time /start code. (The bot never
+ * hands out connect links itself: whoever opened such a link while signed in would
+ * connect the sender's chat to their account, and password-reset links go to that chat.)
  */
-async function newChatClaim(db: DB, chatId: string, username: string | null, now: Date) {
-  await db.delete(telegramChatClaims).where(lt(telegramChatClaims.expiresAt, now));
-  await db.delete(telegramChatClaims).where(eq(telegramChatClaims.chatId, chatId)); // only the newest link works
-  const code = randomCode(20);
-  await db.insert(telegramChatClaims).values({ code, chatId, username, expiresAt: new Date(now.getTime() + LINK_CODE_MINUTES * 60_000) });
-  return code;
-}
-
-async function chatClaim(db: DB, code: string, now = new Date()) {
-  const [c] = await db.select().from(telegramChatClaims).where(eq(telegramChatClaims.code, code));
-  return c && c.expiresAt >= now ? c : null;
-}
-
-/** "Connect your account" message for a chat that isn't connected yet. */
-async function sendConnectPrompt(db: DB, bot: TelegramBot, chatId: string, username: string | null, webOrigin: string, now: Date, intro: string) {
-  const url = `${webOrigin}/telegram/connect?code=${await newChatClaim(db, chatId, username, now)}`;
+async function sendConnectPrompt(bot: TelegramBot, chatId: string, webOrigin: string, intro: string) {
+  const url = `${webOrigin}/settings#telegram`;
   // Telegram only allows https links on buttons; in development the link goes in the text.
   const https = webOrigin.startsWith("https://");
-  const text = `${intro}\n\nTap below to connect your Sheelam account. No account yet? You can create one there.${https ? "" : `\n${url}`}`;
-  await bot.sendMessage(chatId, text, { ...HTML, ...(https ? { reply_markup: { inline_keyboard: [[{ text: "🔗 Connect your Sheelam account", url }]] } } : {}) });
+  const text = `${intro}\n\nTo connect, open Sheelam and go to <b>Settings → Telegram → Connect</b>. It brings you back here, connected. No account yet? You can create one there.${https ? "" : `\n${url}`}`;
+  await bot.sendMessage(chatId, text, { ...HTML, ...(https ? { reply_markup: { inline_keyboard: [[{ text: "⚙️ Open Sheelam Settings", url }]] } } : {}) });
 }
 
 /** Connects a chat to an account (one chat per account, one account per chat) and says hello with today's habits. */
@@ -168,7 +163,7 @@ export async function handleUpdate(db: DB, bot: TelegramBot, update: TelegramUpd
     if (command === "/start" && arg) {
       const [code] = await db.select().from(telegramLinkCodes).where(eq(telegramLinkCodes.code, arg));
       if (!code || code.expiresAt < now) {
-        await sendConnectPrompt(db, bot, chatId, username, webOrigin, now, "That link has expired.");
+        await sendConnectPrompt(bot, chatId, webOrigin, "That link has expired.");
         return;
       }
       await db.delete(telegramLinkCodes).where(eq(telegramLinkCodes.code, arg));
@@ -178,7 +173,7 @@ export async function handleUpdate(db: DB, bot: TelegramBot, update: TelegramUpd
 
     const [link] = await db.select().from(telegramLinks).where(eq(telegramLinks.chatId, chatId));
     if (!link) {
-      await sendConnectPrompt(db, bot, chatId, username, webOrigin, now, "Hi! I'm the Sheelam bot 🔥 I help you keep your habits going: check in with one tap, see your streaks and get reminders.");
+      await sendConnectPrompt(bot, chatId, webOrigin, "Hi! I'm the Sheelam bot 🔥 I help you keep your habits going: check in with one tap, see your streaks and get reminders.");
       return;
     }
     const { date } = localNow(now, link.timezone);
@@ -263,7 +258,13 @@ export async function runTelegramReminderTick(db: DB, bot: TelegramBot, now: Dat
       const es = await db.select({ date: entries.date, kind: entries.kind, value: entries.value }).from(entries).where(eq(entries.habitId, h.id));
       const r = reminderFor(h, es, date);
       if (!r) continue;
-      const res = await bot.sendMessage(link.chatId, `<b>${escapeHtml(r.title)}</b>\n${escapeHtml(r.body)}`, { ...HTML, reply_markup: { inline_keyboard: reminderButtons(h) } });
+      // One person's failed message never stops the others' reminders.
+      const res = await bot
+        .sendMessage(link.chatId, `<b>${escapeHtml(r.title)}</b>\n${escapeHtml(r.body)}`, { ...HTML, reply_markup: { inline_keyboard: reminderButtons(h) } })
+        .catch((err: Error) => {
+          console.error(`Telegram reminder to ${link.chatId} failed: ${err.message}`);
+          return { ok: false, blocked: false };
+        });
       if (res.ok) sent++;
       if (res.blocked) {
         await db.delete(telegramLinks).where(eq(telegramLinks.userId, link.userId));
@@ -299,26 +300,11 @@ export function telegramRoutes(db: DB, bot?: TelegramBot, botUsername?: string, 
     const body = (await readJson(c)) as { timezone?: unknown } | null;
     const tz = timezoneSchema.safeParse(body?.timezone);
     const code = randomCode(16);
+    // Only the newest code per person works, and old ones don't pile up.
+    await db.delete(telegramLinkCodes).where(lt(telegramLinkCodes.expiresAt, new Date()));
+    await db.delete(telegramLinkCodes).where(eq(telegramLinkCodes.userId, c.get("userId")));
     await db.insert(telegramLinkCodes).values({ code, userId: c.get("userId"), timezone: tz.success ? tz.data : "Asia/Kolkata", expiresAt: new Date(Date.now() + LINK_CODE_MINUTES * 60_000) });
     return c.json({ url: `https://t.me/${botUsername}?start=${code}`, expiresInMinutes: LINK_CODE_MINUTES }, 201);
-  });
-  /** A connect link the bot sent: which Telegram account is it for? (Doesn't use it up.) */
-  r.get("/telegram/claim/:code", async (c) => {
-    const claim = await chatClaim(db, c.req.param("code"));
-    if (!claim) return c.json({ error: "This link has expired. Send any message to the bot to get a new one." }, 410);
-    return c.json({ username: claim.username });
-  });
-  /** Connect the chat from a bot link to the signed-in account. */
-  r.post("/telegram/claim/:code", async (c) => {
-    if (!bot) return c.json({ error: "The Telegram bot isn't set up" }, 503);
-    const code = c.req.param("code");
-    const claim = await chatClaim(db, code);
-    if (!claim) return c.json({ error: "This link has expired. Send any message to the bot to get a new one." }, 410);
-    await db.delete(telegramChatClaims).where(eq(telegramChatClaims.code, code));
-    const body = (await readJson(c)) as { timezone?: unknown } | null;
-    const tz = timezoneSchema.safeParse(body?.timezone);
-    await linkChat(db, bot, { userId: c.get("userId"), chatId: claim.chatId, username: claim.username, timezone: tz.success ? tz.data : "Asia/Kolkata" }, webOrigin, new Date());
-    return c.json({ linked: true, username: claim.username });
   });
   r.delete("/telegram", async (c) => {
     await db.delete(telegramLinks).where(eq(telegramLinks.userId, c.get("userId")));

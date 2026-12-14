@@ -52,7 +52,10 @@ export const LATEST_RELEASE: Release = {
   ],
 };
 
-/** The banner shows for this long after a release, until you close it. */
+/** The running version. Small fixes bump this without showing the popup again. */
+export const APP_VERSION = "1.1.1";
+
+/** The popup shows for this long after a release, until you close it. */
 export const SHOW_FOR_DAYS = 14;
 
 export const RELEASE_NOTES_URL = "https://github.com/Arronstorm/sheelam/releases";

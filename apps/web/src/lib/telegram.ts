@@ -27,11 +27,6 @@ export async function connectTelegram() {
   }
 }
 
-/** Links the chat from a link the bot sent. */
-export function claimTelegram(code: string) {
-  return request<{ linked: true; username: string | null }>(`/api/telegram/claim/${encodeURIComponent(code)}`, { method: "POST", body: JSON.stringify({ timezone: timezone() }) });
-}
-
 /** While the user is over in Telegram, check every few seconds whether the link went through. */
 export function useWaitForLink(tg: TelegramState | undefined, refresh: () => unknown) {
   const [waiting, setWaiting] = useState(false);

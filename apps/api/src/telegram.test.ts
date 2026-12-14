@@ -1,9 +1,9 @@
 import { and, createDb, entries, eq, telegramLinks, type DB } from "@sheelam/db";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { localNow } from "./reminders";
-import { handleUpdate, runTelegramReminderTick, type TelegramBot, type TelegramUpdate } from "./telegram";
+import { createTelegramBot, handleUpdate, runTelegramReminderTick, type TelegramBot, type TelegramUpdate } from "./telegram";
 
 const ORIGIN = "http://localhost:3000";
 const TZ = "Asia/Kolkata";
@@ -65,28 +65,19 @@ describe("Telegram bot", () => {
     smoke = await mk({ name: "Smoking", kind: "quit", emoji: "🚭", why: "Breathe easier" });
   });
 
-  it("sends strangers a link to connect their account", async () => {
+  it("points strangers to Settings and never hands out connect links", async () => {
     await say("/today", 999);
-    expect(last("send").text).toContain("connect your Sheelam account");
-    expect(last("send").text).toMatch(/http:\/\/localhost:3000\/telegram\/connect\?code=[a-z0-9]{20}/);
+    const text = last("send").text!;
+    expect(text).toContain("Settings → Telegram → Connect");
+    expect(text).toContain("http://localhost:3000/settings#telegram");
+    expect(text).not.toMatch(/code=/);
   });
 
-  it("connects a chat from the bot's link", async () => {
+  it("has no way to claim a chat from a link (that could connect someone else's chat)", async () => {
     const pat = await signUp("from-bot@example.com");
     await say("hello", 31337);
-    const code = last("send").text!.match(/code=([a-z0-9]+)/)![1]!;
-    expect(await json(await pat(`/api/telegram/claim/${code}`))).toEqual({ username: "alex_t" });
-    expect((await app.request(`/api/telegram/claim/${code}`, { method: "POST" })).status).toBe(401); // signed in only
-    calls.length = 0;
-    expect(await json(await pat(`/api/telegram/claim/${code}`, { method: "POST", body: JSON.stringify({ timezone: TZ }) }))).toEqual({ linked: true, username: "alex_t" });
-    expect(last("send")).toMatchObject({ chatId: "31337" });
-    expect(last("send").text).toContain("Connected!");
-    expect(await json(await pat("/api/telegram"))).toMatchObject({ linked: true, username: "alex_t" });
-    expect((await pat(`/api/telegram/claim/${code}`, { method: "POST", body: "{}" })).status).toBe(410); // works once
-    expect((await pat("/api/telegram/claim/madeupcode", { method: "POST", body: "{}" })).status).toBe(410);
-    await say("/streaks", 31337); // now it answers as that account
-    expect(last("send").text).toContain("No habits yet.");
-    expect((await pat("/api/telegram", { method: "DELETE" })).status).toBe(204); // leave only Alex's chat for the next tests
+    for (const method of ["GET", "POST"]) expect((await pat("/api/telegram/claim/anything", { method, ...(method === "POST" ? { body: "{}" } : {}) })).status).toBe(404);
+    expect(await json(await pat("/api/telegram"))).toMatchObject({ linked: false });
   });
 
   it("links a chat with a one-time code", async () => {
@@ -186,5 +177,44 @@ describe("Telegram /today", () => {
     expect(msg.text!.indexOf("Yoga")).toBeLessThan(msg.text!.indexOf("Run"));
     expect(msg.text).toContain("🧘 Yoga: not yet");
     expect(msg.keyboard!.flat().map((b) => b.callback_data)).toEqual([`d:${yoga}`, `d:${run}`, `s:${sugar}`]);
+  });
+});
+
+describe("Telegram reminders when sending fails", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("still reminds everyone else when one message fails", async () => {
+    const now = new Date();
+    const time = localNow(now, TZ).time;
+    const people = [];
+    for (const name of ["ana", "ben", "cai"]) {
+      const as = await signUp(`${name}-remind@example.com`);
+      const { id } = await json(await as("/api/habits", { method: "POST", body: JSON.stringify({ name: `${name} walk`, kind: "build", startDate: "2026-01-01", reminderTime: time }) }));
+      const { user } = await json(await as("/api/auth/get-session"));
+      await db.insert(telegramLinks).values({ userId: user.id, chatId: `chat-${name}`, username: name, timezone: TZ });
+      people.push(id);
+    }
+    const delivered: string[] = [];
+    const flaky: TelegramBot = {
+      ...bot,
+      async sendMessage(chatId) {
+        if (chatId === "chat-ana") throw new Error("fetch failed");
+        delivered.push(chatId);
+        return { ok: true, blocked: false };
+      },
+    };
+    const { sent } = await runTelegramReminderTick(db, flaky, now, new Set());
+    expect(delivered).toEqual(expect.arrayContaining(["chat-ben", "chat-cai"]));
+    expect(sent).toBeGreaterThanOrEqual(2);
+    for (const name of ["ana", "ben", "cai"]) await db.delete(telegramLinks).where(eq(telegramLinks.chatId, `chat-${name}`));
+  });
+
+  it("reports a network failure as not sent instead of throwing", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    const real = createTelegramBot("123:test");
+    await expect(real.sendMessage("1", "hi")).resolves.toEqual({ ok: false, blocked: false });
+    await expect(real.answerCallbackQuery("q", "ok")).resolves.toBeUndefined();
   });
 });

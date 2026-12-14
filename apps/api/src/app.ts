@@ -44,6 +44,21 @@ export function createApp(db: DB, auth: Auth, opts: AppOptions = {}) {
 
   // Everything below needs a signed-in user.
   const api = new Hono<Vars>();
+
+  // Changes must come from Sheelam's own pages. The sign-in cookie also travels with
+  // requests that other sites (even sibling subdomains) make in the background, so
+  // without this a page elsewhere could act for someone who is signed in here.
+  const trusted = new Set([...(Array.isArray(auth.options.trustedOrigins) ? auth.options.trustedOrigins : []), opts.webOrigin].filter((o): o is string => !!o));
+  api.use(async (c, next) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      const origin = c.req.header("origin");
+      const site = c.req.header("sec-fetch-site");
+      const foreign = origin ? !trusted.has(origin) : site === "cross-site" || site === "same-site";
+      if (foreign) return c.json({ error: "This request came from another website" }, 403);
+    }
+    await next();
+  });
+
   api.use(async (c, next) => {
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!s) return c.json({ error: "Not signed in" }, 401);
